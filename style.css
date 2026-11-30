@@ -201,6 +201,7 @@ tr.is-absent td { background: #fffbfa; }
 /* ---------------- إضافات المنصة ---------------- */
 .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .login-wrap .card-main { max-width: 480px; }
+.swap-link { text-align: center; margin: 12px 0 0; color: var(--muted); }
 .code-input { font-size: 22px; letter-spacing: 4px; text-align: center; text-transform: uppercase; font-weight: 700; direction: ltr; }
 .nid-input { font-size: 20px; letter-spacing: 2px; text-align: center; }
 .code-show { font-size: 30px; letter-spacing: 5px; }

@@ -368,7 +368,7 @@ const CONFIG = Object.assign(
       tabs.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === key));
       fill(body, key === 'staff' ? staffLoginForm() : principalForm());
     };
-    add(tabs, tabBtn('staff', 'دخول برمز'), tabBtn('principal', settings.has_principal ? `دخول ${W('principal')}` : `تسجيل ${W('principal')}`));
+    add(tabs, tabBtn('staff', 'دخول برمز'), tabBtn('principal', `دخول ${W('principal')}`));
     const card = h('div', { class: 'card-main' }, brand(),
       h('h1', { class: 'portal-title', text: 'إشعارات وأعذار الغياب' }),
       h('p', { class: 'portal-sub', text: 'متابعة الحضور والغياب وإشعار أولياء الأمور ومراجعة الأعذار' }),
@@ -407,23 +407,34 @@ const CONFIG = Object.assign(
     return form;
   }
 
-  function principalForm() {
+  // mode: 'signup' (إنشاء أول حساب) أو 'login'. قبل حفظ المدير يمكن التبديل بينهما،
+  // لأن الحساب قد يُنشأ من Supabase مباشرة أو يحتاج تفعيل البريد قبل أول دخول.
+  function principalForm(mode, notice, presetEmail = '') {
     const msg = h('div');
-    const signup = !settings.has_principal;
+    if (!mode) mode = settings.has_principal ? 'login' : 'signup';
+    const signup = mode === 'signup';
+    const swap = h('div');
+    if (!settings.has_principal) {
+      swap.append(h('p', { class: 'small swap-link' },
+        signup ? 'لديك حساب بالفعل؟ ' : 'أول مرة؟ ',
+        h('button', { class: 'btn-link', type: 'button', text: signup ? 'تسجيل الدخول' : `إنشاء حساب ${W('principal')}`, onclick: () => form.replaceWith(principalForm(signup ? 'login' : 'signup')) })));
+    }
     const name = h('input', { class: 'input', autocomplete: 'name', maxlength: '120' });
-    const email = h('input', { class: 'input ltr', type: 'email', autocomplete: 'email', dir: 'ltr' });
+    const email = h('input', { class: 'input ltr', type: 'email', autocomplete: 'email', dir: 'ltr', value: presetEmail });
     const pass = h('input', { class: 'input ltr', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', dir: 'ltr' });
     const pass2 = h('input', { class: 'input ltr', type: 'password', autocomplete: 'new-password', dir: 'ltr' });
     const label = signup ? `إنشاء حساب ${W('principal')}` : 'دخول';
     const btn = h('button', { class: 'btn btn-primary btn-block', type: 'submit', text: label });
     const form = h('form', { novalidate: true },
+      notice || null,
       signup ? alertBox('info', `أول حساب يُسجَّل هنا يُحفظ حساب ${W('principal')}، ولا يمكن لأي حساب آخر أن يصبح مديرًا بعده.`) : null,
+      !signup && !settings.has_principal ? alertBox('info', `أول حساب يسجّل الدخول هنا يُحفظ حساب ${W('principal')} تلقائيًا.`) : null,
       msg,
       signup ? field('الاسم', name, { req: true }) : null,
       field('البريد الإلكتروني', email, { req: true }),
       field('كلمة المرور', pass, { req: true, hint: signup ? '8 أحرف على الأقل' : null }),
       signup ? field('تأكيد كلمة المرور', pass2, { req: true }) : null,
-      btn);
+      btn, swap);
     form.onsubmit = async (e) => {
       e.preventDefault();
       fill(msg);
@@ -436,11 +447,11 @@ const CONFIG = Object.assign(
       try {
         let res;
         if (signup) {
-          res = await sb.auth.signUp({ email: em, password: pass.value, options: { data: { full_name: name.value.trim() } } });
+          res = await sb.auth.signUp({ email: em, password: pass.value, options: { data: { full_name: name.value.trim() }, emailRedirectTo: `${location.origin}${location.pathname}#/?as=principal` } });
           if (res.error) throw res.error;
           if (!res.data.session) {
-            busy(btn, false, label);
-            return fill(msg, alertBox('success', 'تم إنشاء الحساب. افتح رسالة التفعيل في بريدك، ثم ارجع وسجّل الدخول من «دخول».'));
+            // Supabase يطلب تفعيل البريد: نعرض نموذج الدخول مباشرة مع التعليمات
+            return form.replaceWith(principalForm('login', alertBox('success', `تم إنشاء الحساب. افتح رسالة التفعيل التي وصلت إلى ${em} واضغط رابط التأكيد، ثم سجّل الدخول هنا بالبريد وكلمة المرور.`), em));
           }
         } else {
           res = await sb.auth.signInWithPassword({ email: em, password: pass.value });
